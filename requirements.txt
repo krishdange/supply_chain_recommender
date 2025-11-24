@@ -1,0 +1,37 @@
+# Core Data Science Libraries
+pandas>=2.2.0
+numpy>=2.1.0
+scikit-learn>=1.5.0
+
+# Visualization
+matplotlib>=3.10.0
+seaborn>=0.13.0
+plotly>=5.18.0
+
+# Streamlit Dashboard
+streamlit>=1.51.0
+
+# Machine Learning & Forecasting (optional, install if needed)
+# xgboost>=2.0.0
+# lightgbm>=4.1.0
+# prophet>=1.1.0
+
+# Utilities
+python-dotenv>=1.0.0
+openpyxl>=3.1.0
+joblib>=1.3.2
+
+# Testing
+pytest>=7.4.0
+pytest-cov>=4.1.0
+
+# Progress bars
+tqdm>=4.66.0
+
+# Additional dependencies for Streamlit
+altair>=4.0.0
+pillow>=10.0.0
+
+# Tabulate for CLI formatting
+tabulate>=0.9.0
+
