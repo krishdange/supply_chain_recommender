@@ -1,52 +1,63 @@
-import pandas as pd
-import os
+"""
+Utility functions used in the Supply Chain Recommender System
+"""
 
-def load_data(filepath: str) -> pd.DataFrame:
+import numpy as np
+
+# Default thresholds
+CRITICAL_STOCK_THRESHOLD = 0.3   # stock < 30% of demand
+OPTIMAL_STOCK_THRESHOLD = 1.0    # stock >= demand
+
+
+def safe_divide(a, b, default=0):
+    """Safe division to avoid crashing on divide-by-zero"""
+    return a / b if b not in [0, None, np.nan] else default
+
+
+def calculate_stockout_risk(current_stock, avg_demand, lead_time):
     """
-    Load dataset from a CSV file path.
-    Returns a pandas DataFrame.
+    Estimate stockout risk using basic demand * lead time model
+    Risk Score Scale:
+    0 = No Risk ,  1 = Extreme Risk
     """
-    if not os.path.exists(filepath):
-        raise FileNotFoundError(f"❌ File not found: {filepath}")
+    future_consumption = avg_demand * lead_time
+    ratio = safe_divide(current_stock, future_consumption, default=1)
 
-    df = pd.read_csv(filepath)
+    if ratio >= 1: 
+        return 0.0  # safe
+    elif ratio >= 0.7:
+        return 0.3  # low risk
+    elif ratio >= 0.4:
+        return 0.6  # medium risk
+    else:
+        return 1.0  # dangerous risk
 
-    # Logging
-    print("\n📂 Dataset loaded successfully!")
-    print(f"➡ Rows: {df.shape[0]}, Columns: {df.shape[1]}")
 
-    return df
+def generate_reorder_recommendation(current_stock, avg_demand, lead_time):
+    """Return reorder point + recommended qty"""
+    reorder_point = avg_demand * lead_time
+    shortage = max(0, reorder_point - current_stock)
 
+    risk = calculate_stockout_risk(current_stock, avg_demand, lead_time)
 
-def get_data_quality_report(df: pd.DataFrame):
-    """
-    Generates an enhanced data quality report for the dataset.
-    Includes stats required by main.py
-    """
-    if df is None:
-        return None
-
-    total_rows = df.shape[0]
-    total_columns = df.shape[1]
-    memory_usage_mb = df.memory_usage(deep=True).sum() / (1024 * 1024)
-    duplicate_rows = df.duplicated().sum()
-
-    missing_values = df.isnull().sum()
-    missing_percentage = (missing_values / total_rows) * 100
-
-    schema = pd.DataFrame({
-        "Data Type": df.dtypes.astype(str),
-        "Missing Values": missing_values,
-        "Missing %": missing_percentage.round(2),
-        "Unique Values": df.nunique()
-    })
+    recommended_qty = shortage + (avg_demand * 2 if risk == 1.0 else avg_demand)
 
     return {
-        "schema": schema,
-        "total_rows": total_rows,
-        "total_columns": total_columns,
-        "memory_usage_mb": memory_usage_mb,
-        "duplicate_rows": duplicate_rows,
-        "missing_values": missing_values.to_dict(),
-        "missing_percentage": missing_percentage.to_dict()
+        "reorder_point": round(reorder_point, 2),
+        "recommended_order_qty": round(recommended_qty, 2),
+        "days_until_stockout": round(safe_divide(current_stock, avg_demand, default=99), 2)
     }
+
+
+def calculate_supplier_score(defect_rate, lead_time, cost):
+    """
+    Score supplier on 0-100 scale (lower better)
+    Factors:
+    - Defects : 50%
+    - Lead time : 30%
+    - Cost : 20%
+    """
+    defect_score = defect_rate * 50
+    lead_score = lead_time * 30
+    cost_score = cost * 20
+    return round(defect_score + lead_score + cost_score, 2)
